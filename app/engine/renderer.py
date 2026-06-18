@@ -1,9 +1,11 @@
 import os
+import json
 from docx import Document
 from docx.shared import Pt, RGBColor, Inches
 from docx.oxml.ns import qn
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from typing import Tuple
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from typing import Tuple, List, Optional
 
 from app.models.schema import DocumentDSL, ContentType, FontStyle, Alignment
 
@@ -75,6 +77,103 @@ class DocxRenderer:
             # 强制设置东亚字体 (针对中文)
             run._element.rPr.rFonts.set(qn('w:eastAsia'), style.family)
 
+    def _parse_table_data(self, source_data: Optional[str]) -> List[List[str]]:
+        """
+        解析表格原始数据。
+        source_data 约定为 JSON 字符串，描述一个二维数组 (行列结构)。
+        支持两种结构：
+        1. 直接的二维数组: [["表头1","表头2"], ["a","b"]]
+        2. 带 rows 字段的对象: {"rows": [["表头1","表头2"], ["a","b"]]}
+        解析失败时返回空列表，由调用方决定如何降级处理。
+        """
+        # 没有数据直接返回空，避免后续 json.loads 报错
+        if not source_data:
+            return []
+
+        try:
+            parsed = json.loads(source_data)
+        except Exception:
+            # 不是合法 JSON，无法构造表格，返回空让调用方降级
+            return []
+
+        # 兼容对象形式：取出 rows 字段
+        if isinstance(parsed, dict):
+            parsed = parsed.get("rows", [])
+
+        # 此时必须是 list，否则视为非法
+        if not isinstance(parsed, list):
+            return []
+
+        # 逐行规整：每个单元格统一转成字符串，防止数字/None 导致 add_run 报错
+        normalized_rows = []
+        for row in parsed:
+            # 单行也必须是 list，否则跳过这一行
+            if not isinstance(row, list):
+                continue
+            normalized_cells = []
+            for cell in row:
+                if cell is None:
+                    normalized_cells.append("")
+                else:
+                    normalized_cells.append(str(cell))
+            normalized_rows.append(normalized_cells)
+
+        return normalized_rows
+
+    def _render_table(self, doc, rows: List[List[str]], style: FontStyle):
+        """
+        将二维数据渲染为 Word 表格。
+        - 列数取所有行中的最大列数，短行自动补空单元格。
+        - 第一行视为表头，加粗显示。
+        - 表格整体居中，使用 Table Grid 样式带网格线。
+        - 单元格文字沿用传入的 caption 样式 (字体/字号)，但不强制其对齐方式。
+        """
+        # 计算列数：取最长一行的长度，保证不会因列数不齐而越界
+        max_cols = 0
+        for row in rows:
+            if len(row) > max_cols:
+                max_cols = len(row)
+
+        # 行数或列数为 0 时无法建表，直接返回
+        if max_cols == 0 or len(rows) == 0:
+            return
+
+        # 创建表格，初始为 0 行，逐行 add_row，避免预留空行
+        table = doc.add_table(rows=0, cols=max_cols)
+
+        # 使用内置 Table Grid 样式，确保打印出网格线
+        try:
+            table.style = "Table Grid"
+        except Exception:
+            # 某些环境下样式名缺失，忽略即可，表格仍可生成
+            pass
+
+        # 表格整体居中
+        table.alignment = WD_TABLE_ALIGNMENT.CENTER
+
+        # 逐行写入
+        for row_index, row_data in enumerate(rows):
+            cells = table.add_row().cells
+            for col_index in range(max_cols):
+                # 短行补空字符串
+                if col_index < len(row_data):
+                    cell_text = row_data[col_index]
+                else:
+                    cell_text = ""
+
+                cell = cells[col_index]
+                # 单元格默认自带一个空段落，复用它而不是新增
+                paragraph = cell.paragraphs[0]
+                run = paragraph.add_run(cell_text)
+
+                # 应用字符级样式 (字体/字号/颜色)
+                if style:
+                    self._apply_run_format(run, style)
+
+                # 第一行作为表头加粗
+                if row_index == 0:
+                    run.font.bold = True
+
     def render(self, dsl: DocumentDSL, output_path: str) -> str:
         """
         渲染入口函数。
@@ -121,8 +220,32 @@ class DocxRenderer:
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 run = p.add_run(f"[图片占位符: {block.source_data}]")
                 run.font.color.rgb = RGBColor(255, 0, 0)
-            
-            # TODO: 实现 Table Hook
+
+            elif block.type == ContentType.TABLE_HOOK:
+                # 表格钩子：把 source_data 中的二维数据真正插入为 Word 表格
+                rows = self._parse_table_data(block.source_data)
+
+                if rows:
+                    # 表格单元格沿用 caption 样式 (论文里表格文字一般与图表说明字体一致)
+                    table_text_style = getattr(dsl.style_config, ContentType.CAPTION.value, None)
+
+                    # 如果 block.text 不为空，作为表格标题/说明放在表格上方
+                    # (中文论文规范中表标题在表上方，故先渲染标题再渲染表格)
+                    if block.text:
+                        caption_p = doc.add_paragraph()
+                        if table_text_style:
+                            self._apply_paragraph_format(caption_p, table_text_style)
+                        caption_run = caption_p.add_run(block.text)
+                        if table_text_style:
+                            self._apply_run_format(caption_run, table_text_style)
+
+                    self._render_table(doc, rows, table_text_style)
+                else:
+                    # 解析失败时降级为红色占位符，保证流程不中断且问题可见
+                    p = doc.add_paragraph()
+                    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    run = p.add_run(f"[表格数据解析失败: {block.source_data}]")
+                    run.font.color.rgb = RGBColor(255, 0, 0)
 
         # 保存文件
         doc.save(output_path)
