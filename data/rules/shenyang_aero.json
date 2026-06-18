@@ -1,0 +1,57 @@
+{
+  "school_id": "shenyang_aero",
+  "school_name": "沈阳航空航天大学本科毕业设计(论文)格式规范",
+  "note": "字段名与 app/models/schema.py 的 FontStyle 保持一致 (family/size/bold/align/line_spacing), 这样合并后能真正应用到字体与字号, 而非只生效对齐方式。字号采用磅(pt): 三号=16, 四号=14, 小四=12, 五号=10.5。",
+  "global_default": {
+    "family": "SimSun",
+    "size": 12.0,
+    "line_spacing": 1.5,
+    "color": "000000",
+    "align": "JUSTIFY"
+  },
+  "heading_1": {
+    "family": "SimHei",
+    "size": 16.0,
+    "bold": true,
+    "align": "CENTER",
+    "line_spacing": 1.5,
+    "space_before": 12.0,
+    "space_after": 12.0
+  },
+  "heading_2": {
+    "family": "SimHei",
+    "size": 14.0,
+    "bold": true,
+    "align": "LEFT",
+    "line_spacing": 1.5,
+    "space_before": 6.0,
+    "space_after": 6.0
+  },
+  "heading_3": {
+    "family": "SimHei",
+    "size": 12.0,
+    "bold": true,
+    "align": "LEFT",
+    "line_spacing": 1.5,
+    "space_before": 6.0,
+    "space_after": 0.0
+  },
+  "body_text": {
+    "family": "SimSun",
+    "size": 12.0,
+    "align": "JUSTIFY",
+    "line_spacing": 1.5,
+    "space_before": 0.0,
+    "space_after": 0.0,
+    "bold": false
+  },
+  "caption": {
+    "family": "SimSun",
+    "size": 10.5,
+    "align": "CENTER",
+    "line_spacing": 1.0,
+    "space_before": 6.0,
+    "space_after": 6.0,
+    "bold": false
+  }
+}

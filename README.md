@@ -7,6 +7,42 @@ AI-PaperFormatter 是一个基于大语言模型（LLM）的自动化学术论�
 
 ---
 
+## 🚀 快速开始
+
+### 1. 安装依赖
+```bash
+pip install -r requirements.txt
+```
+
+### 2. 配置环境变量
+项目通过 `.env` 文件读取智谱 AI 的密钥。复制示例文件并填入你自己的 Key：
+```bash
+cp .env.example .env
+# 然后编辑 .env，把 ZHIPUAI_API_KEY 改成你在 https://open.bigmodel.cn 申请的真实 Key
+```
+其中 `ZHIPUAI_API_KEY` 为必填项，其余变量可使用默认值。
+
+### 3. 启动后端服务
+```bash
+uvicorn app.main:app --reload
+```
+默认监听 `http://127.0.0.1:8000`，可访问 `/docs` 查看交互式 API 文档。
+
+### 4. 启动前端 (可选)
+```bash
+streamlit run web_demo.py
+```
+
+### 5. 学校规则预设
+`data/rules/` 下放置各学校的静态格式规范 JSON，文件名即 `school_id`。
+内置示例：
+* `default.json`：通用中文论文兜底规范。
+* `shenyang_aero.json`：沈阳航空航天大学本科毕业设计(论文)格式规范（标题黑体三号/四号、正文宋体小四、1.5 倍行距）。
+
+调用 `/generate` 接口时把 `school_id` 设为 `shenyang_aero` 即可套用该规范。
+
+---
+
 ## ✨ 核心功能
 
 ### 1. 🤖 双模型智能引擎 (Dual-Model Engine)
