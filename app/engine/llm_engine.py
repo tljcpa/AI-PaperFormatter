@@ -87,8 +87,8 @@ class LLMEngine:
 
         Format example:
         {{
-            "heading_1": {{ "font_name": "SimHei", "font_size": 16.0, "align": "CENTER", "line_spacing": 1.5, "is_bold": true }},
-            "body_text": {{ "font_name": "KaiTi", "font_size": 12.0, "align": "JUSTIFY", "line_spacing": 1.5 }}
+            "heading_1": {{ "family": "SimHei", "size": 16.0, "align": "CENTER", "line_spacing": 1.5, "bold": true }},
+            "body_text": {{ "family": "KaiTi", "size": 12.0, "align": "JUSTIFY", "line_spacing": 1.5 }}
         }}
         
         Return ONLY valid JSON.
